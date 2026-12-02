@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1020"><title>TeoStudio OSINT</title><link rel="stylesheet" href="style.css">
+</head>
+<body><main class="wrap">
+<header><div class="logo">TS</div><div><h1>TeoStudio <span>OSINT</span></h1><p>Tra cứu dấu vết username công khai</p></div></header>
+<section class="panel"><label for="api">Địa chỉ máy chủ Sherlock (Runner API)</label><input id="api" type="url" placeholder="https://ten-may-chu.example.com"><button id="saveApi" class="secondary">Lưu địa chỉ máy chủ</button><small>Ứng dụng cần Runner đang hoạt động để thực hiện tìm kiếm. Không nhập localhost nếu Runner nằm trên máy khác.</small></section>
+<section class="panel"><label for="username">Tên người dùng</label><input id="username" maxlength="39" autocomplete="off" autocapitalize="none" placeholder="Ví dụ: example123"><button id="search">Kiểm tra username</button><p id="status" role="status">Sẵn sàng.</p></section>
+<section class="panel"><div class="row"><h2>Kết quả tìm thấy</h2><b id="count">0</b></div><div id="results"><p class="muted">Chưa có kết quả.</p></div><button id="copyUrls" class="secondary">Sao chép tất cả URL</button><button id="copyReport" class="secondary">Sao chép báo cáo tiếng Việt</button></section>
+<footer>Chỉ sử dụng với thông tin công khai và mục đích hợp pháp. Kết quả tự động không xác minh danh tính hoặc quyền sở hữu tài khoản.</footer>
+</main><script src="app.js"></script></body></html>
