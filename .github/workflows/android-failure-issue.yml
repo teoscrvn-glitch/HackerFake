@@ -1,0 +1,93 @@
+name: Report Android APK build failures
+
+on:
+  workflow_run:
+    workflows: ["Build Android APK"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  issues: write
+
+jobs:
+  create-failure-issue:
+    name: Create issue with the last 100 log lines
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download complete workflow logs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          LOG_DIR="$RUNNER_TEMP/android-build-logs"
+          mkdir -p "$LOG_DIR"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/logs" \
+            -o "$RUNNER_TEMP/android-build-logs.zip"
+          unzip -oq "$RUNNER_TEMP/android-build-logs.zip" -d "$LOG_DIR"
+          find "$LOG_DIR" -type f -name '*.txt' -print0 | sort -z | xargs -0 -r cat > "$RUNNER_TEMP/combined-logs.txt"
+          if [ ! -s "$RUNNER_TEMP/combined-logs.txt" ]; then
+            echo "GitHub returned an empty workflow log archive." > "$RUNNER_TEMP/combined-logs.txt"
+          fi
+          tail -n 100 "$RUNNER_TEMP/combined-logs.txt" > "$RUNNER_TEMP/last-100-lines.txt"
+          echo "Collected $(wc -l < "$RUNNER_TEMP/last-100-lines.txt") log lines."
+
+      - name: Create or update GitHub Issue
+        uses: actions/github-script@v7
+        env:
+          LOG_FILE: ${{ runner.temp }}/last-100-lines.txt
+        with:
+          script: |
+            const fs = require('fs');
+            const run = context.payload.workflow_run;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const marker = '<!-- android-apk-build-run:' + run.id + ' -->';
+            const logPath = process.env.LOG_FILE;
+            const logText = fs.existsSync(logPath)
+              ? fs.readFileSync(logPath, 'utf8')
+              : 'Không tìm thấy file log được tải từ GitHub Actions.';
+            const body = [
+              marker,
+              '## Android APK build failed',
+              '',
+              '- **Workflow:** ' + run.name,
+              '- **Run:** [#' + run.run_number + '](' + run.html_url + ')',
+              '- **Branch:** ' + run.head_branch,
+              '- **Commit:** `' + run.head_sha + '`',
+              '- **Attempt:** ' + run.run_attempt,
+              '',
+              '## 100 dòng log cuối',
+              '',
+              '```text',
+              logText.trimEnd(),
+              '```',
+              '',
+              '_Issue này được tạo tự động khi workflow build APK thất bại._'
+            ].join('\n');
+            const existing = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'all', per_page: 100
+            });
+            const match = existing.find(issue =>
+              !issue.pull_request && issue.body && issue.body.includes(marker)
+            );
+            if (match) {
+              await github.rest.issues.update({ owner, repo, issue_number: match.number, body });
+              core.info('Updated existing failure issue #' + match.number);
+            } else {
+              const created = await github.rest.issues.create({
+                owner,
+                repo,
+                title: '[APK Build Failed] Run #' + run.run_number + ' (attempt ' + run.run_attempt + ')',
+                body
+              });
+              core.info('Created failure issue #' + created.data.number);
+            }
