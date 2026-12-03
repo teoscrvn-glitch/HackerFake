@@ -1,25 +1,38 @@
-# TeoStudio OSINT — Android MVP
+# TeoStudio OSINT — Android + Shared Sherlock Runner
 
-This repository builds an Android WebView APK and contains a separate FastAPI runner that executes Sherlock.
+The Android APK is a WebView client. Sherlock runs on a shared FastAPI Runner hosted on a Windows VPS or Linux server.
 
-## Build APK
+## Android app
 
-Push to `main` or run **Actions → Build Android APK → Run workflow**. Download `TeoStudio-OSINT-debug-apk` from the workflow run's Artifacts section. This is a debug APK for testing, not a signed Play Store release.
+The app no longer asks users to type a Runner URL. It reads `server-config.json` from this repository and checks the configured API health endpoint automatically.
 
-## Run Sherlock Runner
+## Shared Runner on Windows VPS
 
-Use a Linux VPS or another machine with Docker:
+See [Windows VPS deployment guide](server/README.md). For an initial test, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\server\windows\start-quick-tunnel.ps1
+```
+
+After the script prints the temporary HTTPS URL, update `server-config.json` with that URL. For production, use a stable named Cloudflare Tunnel hostname.
+
+## Docker on Linux
 
 ```bash
 docker compose up --build -d
 ```
 
-Check `http://SERVER:8000/health`. In the Android app, enter the Runner base URL. For a phone and PC on the same Wi-Fi, use the PC's LAN IP, e.g. `http://192.168.1.20:8000`. For a VPS, use its HTTPS URL. `localhost` on Android means the phone itself.
+The Runner binds to localhost port 8000 so it is not exposed directly. Put Cloudflare Tunnel in front of it.
 
-## Important limitations and security
+## Build APK
 
-- The APK is a WebView client; Python/Sherlock runs on the separate Runner, not inside the APK.
-- Do not expose the sample Runner publicly as-is: it has no authentication, rate limiting, or durable job queue. Restrict it to a private network or add authentication and rate limits before internet exposure.
-- CORS `*` is for initial testing only. Set `CORS_ORIGINS` to the exact trusted origin(s) for a hosted frontend.
-- Android cleartext HTTP is enabled for LAN testing. Use HTTPS for public deployment and disable cleartext traffic for a release build.
-- Sherlock matches are heuristic leads, not proof that profiles belong to the same person. Verify each result manually and use only for lawful public-information research.
+Push to `main` or run **Actions → Build Android APK**. Download the `TeoStudio-OSINT-debug-apk` artifact.
+
+## Security and limitations
+
+- Basic in-memory limit: 4 searches per client IP per 15 minutes; one active search at a time.
+- Expose the API only through Cloudflare Tunnel. Do not publish port 8000 directly.
+- Quick Tunnels are temporary; use a named tunnel and a hostname for a persistent service.
+- The server is shared, so availability depends on the VPS being online.
+- Sherlock results are heuristic leads, not proof that accounts belong to the same person.
