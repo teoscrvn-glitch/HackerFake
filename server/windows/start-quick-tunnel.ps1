@@ -4,7 +4,9 @@ $Runner = Join-Path $Root "runner"
 $VenvPython = Join-Path $Runner ".venv\Scripts\python.exe"
 $Cloudflared = Join-Path $PSScriptRoot "cloudflared.exe"
 $RunnerLog = Join-Path $PSScriptRoot "runner.log"
+$RunnerErr = Join-Path $PSScriptRoot "runner-error.log"
 $TunnelLog = Join-Path $PSScriptRoot "tunnel.log"
+$TunnelErr = Join-Path $PSScriptRoot "tunnel-error.log"
 
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     throw "Python 3 is required. Install Python 3.11+ and enable Add to PATH."
@@ -23,7 +25,7 @@ if (-not (Test-Path $Cloudflared)) {
 
 $existing = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
 if (-not $existing) {
-    Start-Process -FilePath $VenvPython -ArgumentList @("-m","uvicorn","main:app","--host","127.0.0.1","--port","8000") -WorkingDirectory $Runner -RedirectStandardOutput $RunnerLog -RedirectStandardError $RunnerLog -WindowStyle Hidden
+    Start-Process -FilePath $VenvPython -ArgumentList @("-m","uvicorn","main:app","--host","127.0.0.1","--port","8000") -WorkingDirectory $Runner -RedirectStandardOutput $RunnerLog -RedirectStandardError $RunnerErr -WindowStyle Hidden
 }
 
 $ready = $false
@@ -36,13 +38,13 @@ for ($i=0; $i -lt 30; $i++) {
 }
 if (-not $ready) { throw "Runner did not become healthy. Check $RunnerLog." }
 
-Start-Process -FilePath $Cloudflared -ArgumentList @("tunnel","--no-autoupdate","--url","http://127.0.0.1:8000") -WorkingDirectory $PSScriptRoot -RedirectStandardOutput $TunnelLog -RedirectStandardError $TunnelLog -WindowStyle Hidden
+Start-Process -FilePath $Cloudflared -ArgumentList @("tunnel","--no-autoupdate","--url","http://127.0.0.1:8000") -WorkingDirectory $PSScriptRoot -RedirectStandardOutput $TunnelLog -RedirectStandardError $TunnelErr -WindowStyle Hidden
 
 $publicUrl = $null
 for ($i=0; $i -lt 40; $i++) {
     Start-Sleep -Seconds 2
     if (Test-Path $TunnelLog) {
-        $text = Get-Content $TunnelLog -Raw
+        $text = (Get-Content $TunnelLog -Raw) + "`n" + (Get-Content $TunnelErr -Raw -ErrorAction SilentlyContinue)
         if ($text -match "https://[a-z0-9-]+\.trycloudflare\.com") {
             $publicUrl = $Matches[0]
             break
