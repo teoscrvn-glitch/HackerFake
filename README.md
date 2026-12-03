@@ -1,38 +1,27 @@
-# TeoStudio OSINT — Android + Shared Sherlock Runner
+# TeoStudio OSINT — Android local Sherlock
 
-The Android APK is a WebView client. Sherlock runs on a shared FastAPI Runner hosted on a Windows VPS or Linux server.
+TeoStudio OSINT packages Sherlock 0.16.2 inside the Android APK using Chaquopy. Searches execute locally on the user's Android device.
 
-## Android app
+## Runtime architecture
 
-The app no longer asks users to type a Runner URL. It reads `server-config.json` from this repository and checks the configured API health endpoint automatically.
+- Android WebView provides the interface.
+- Chaquopy embeds Python 3.11 in the APK.
+- Sherlock 0.16.2 is fetched at build time from its upstream release tag and packaged into the APK.
+- The app calls Sherlock directly through the embedded Python runtime.
+- No VPS, FastAPI Runner, API URL, Docker, or Cloudflare Tunnel is required.
 
-## Shared Runner on Windows VPS
+An internet connection is still required because Sherlock checks public websites and retrieves its site metadata/exclusions.
 
-See [Windows VPS deployment guide](server/README.md). For an initial test, run:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\server\windows\start-quick-tunnel.ps1
-```
-
-After the script prints the temporary HTTPS URL, update `server-config.json` with that URL. For production, use a stable named Cloudflare Tunnel hostname.
-
-## Docker on Linux
-
-```bash
-docker compose up --build -d
-```
-
-The Runner binds to localhost port 8000 so it is not exposed directly. Put Cloudflare Tunnel in front of it.
-
-## Build APK
+## Build
 
 Push to `main` or run **Actions → Build Android APK**. Download the `TeoStudio-OSINT-debug-apk` artifact.
 
-## Security and limitations
+## Device compatibility
 
-- Basic in-memory limit: 4 searches per client IP per 15 minutes; one active search at a time.
-- Expose the API only through Cloudflare Tunnel. Do not publish port 8000 directly.
-- Quick Tunnels are temporary; use a named tunnel and a hostname for a persistent service.
-- The server is shared, so availability depends on the VPS being online.
-- Sherlock results are heuristic leads, not proof that accounts belong to the same person.
+Chaquopy 16.1 requires Android API 24 or later. Python 3.11 is used to retain support for both 64-bit and 32-bit ARM Android ABIs. The APK build will verify whether every pinned Python dependency has a compatible Android wheel.
+
+## Limitations
+
+- Search time depends on device performance, network conditions, and website response times.
+- Some websites may block automated requests or return false positives.
+- A found username is only a lead and does not prove identity or account ownership.
