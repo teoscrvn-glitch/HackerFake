@@ -2,9 +2,10 @@ services:
   runner:
     build: ./runner
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
-      SITE_TIMEOUT: "15"
-      SEARCH_MAX_SECONDS: "900"
-      CORS_ORIGINS: "*"
+      SITE_TIMEOUT: "10"
+      SEARCH_MAX_SECONDS: "300"
+      RATE_LIMIT_REQUESTS: "4"
+      RATE_LIMIT_WINDOW_SECONDS: "900"
     restart: unless-stopped
