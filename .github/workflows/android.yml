@@ -67,8 +67,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/main/python
-          curl --fail --location --retry 3 --retry-delay 2 \\
-            https://github.com/sherlock-project/sherlock/archive/refs/tags/v0.16.2.zip \\
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/sherlock-project/sherlock/archive/refs/tags/v0.16.2.zip \
             -o "$RUNNER_TEMP/sherlock.zip"
           unzip -q "$RUNNER_TEMP/sherlock.zip" -d "$RUNNER_TEMP/sherlock-src"
           cp -a "$RUNNER_TEMP/sherlock-src"/sherlock-0.16.2/sherlock_project app/src/main/python/
