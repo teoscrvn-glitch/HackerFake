@@ -26,14 +26,20 @@ jobs:
           set -euo pipefail
           LOG_DIR="$RUNNER_TEMP/android-build-logs"
           mkdir -p "$LOG_DIR"
-          curl --fail --location --retry 3 --retry-delay 2 \
+          if curl --fail --location --retry 3 --retry-delay 2 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/logs" \
-            -o "$RUNNER_TEMP/android-build-logs.zip"
-          unzip -oq "$RUNNER_TEMP/android-build-logs.zip" -d "$LOG_DIR"
-          find "$LOG_DIR" -type f -name '*.txt' -print0 | sort -z | xargs -0 -r cat > "$RUNNER_TEMP/combined-logs.txt"
+            -o "$RUNNER_TEMP/android-build-logs.zip"; then
+            if unzip -oq "$RUNNER_TEMP/android-build-logs.zip" -d "$LOG_DIR"; then
+              find "$LOG_DIR" -type f -name '*.txt' -print0 | sort -z | xargs -0 -r cat > "$RUNNER_TEMP/combined-logs.txt"
+            else
+              echo "Failed to extract GitHub Actions log archive." > "$RUNNER_TEMP/combined-logs.txt"
+            fi
+          else
+            echo "Failed to download GitHub Actions logs API archive for run $RUN_ID." > "$RUNNER_TEMP/combined-logs.txt"
+          fi
           if [ ! -s "$RUNNER_TEMP/combined-logs.txt" ]; then
             echo "GitHub returned an empty workflow log archive." > "$RUNNER_TEMP/combined-logs.txt"
           fi
