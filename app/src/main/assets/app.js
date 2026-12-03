@@ -18,7 +18,7 @@ async function loadServerConfig(){
     const response = await fetch(CONFIG_URL + '?t=' + Date.now(), {cache:'no-store'});
     if (!response.ok) throw new Error('Không tải được cấu hình máy chủ (HTTP ' + response.status + ').');
     const config = await response.json();
-    const candidate = String(config.apiBase || '').trim().replace(/\\/+$/, '');
+    const candidate = String(config.apiBase || '').trim().replace(/\/+$/, '');
     if (!validUrl(candidate)) throw new Error('Chưa cấu hình địa chỉ máy chủ Sherlock. Runner trên VPS chưa được công khai.');
     const health = await fetch(candidate + '/health', {cache:'no-store'});
     if (!health.ok) throw new Error('Máy chủ phản hồi HTTP ' + health.status + '.');
